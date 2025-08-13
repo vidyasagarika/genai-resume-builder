@@ -1,0 +1,103 @@
+// server.js - backend
+const express = require("express");
+const cors = require("cors");
+const dotenv = require("dotenv");
+const OpenAI = require("openai");
+const fs = require("fs");
+const PDFDocument = require("pdfkit");
+
+dotenv.config();
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY
+});
+
+app.post("/generate-resume", async (req, res) => {
+  const { name, contact, skills, experience, education } = req.body;
+
+  try {
+    const prompt = `
+    Create a professional resume in text format based on:
+    Name: ${name}
+    Contact: ${contact}
+    Skills: ${skills}
+    Experience: ${experience}
+    Education: ${education}
+    Format it cleanly with proper headings.
+    `;
+
+    const aiResponse = await openai.chat.completions.create({
+      model: "gpt-4o-mini",
+      messages: [{ role: "user", content: prompt }]
+    });
+
+    const resumeText = aiResponse.choices[0].message.content;
+
+    // Create PDF
+    const doc = new PDFDocument();
+    const filePath = `resume_${Date.now()}.pdf`;
+    doc.pipe(fs.createWriteStream(filePath));
+    doc.fontSize(12).text(resumeText);
+    doc.end();
+
+    res.json({ resumeText, pdfPath: filePath });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Error generating resume" });
+  }
+});
+
+app.listen(5000, () => console.log("Server running on port 5000"));
+
+
+
+//index.html -- fronted
+<!DOCTYPE html>
+<html>
+<head>
+  <title>AI Resume Builder</title>
+  <style>
+    body { font-family: Arial; text-align: center; padding: 20px; }
+    input, textarea, button { margin: 10px; padding: 8px; width: 300px; }
+    .resume-output { margin-top: 20px; background: #f3f3f3; padding: 10px; border-radius: 8px; white-space: pre-line; }
+  </style>
+</head>
+<body>
+  <h1>AI Resume Builder</h1>
+  <input id="name" placeholder="Full Name"><br>
+  <input id="contact" placeholder="Contact Details"><br>
+  <textarea id="skills" placeholder="Skills"></textarea><br>
+  <textarea id="experience" placeholder="Experience"></textarea><br>
+  <textarea id="education" placeholder="Education"></textarea><br>
+  <button onclick="generateResume()">Generate Resume</button>
+
+  <div class="resume-output" id="resume"></div>
+  <a id="downloadLink" href="#" download>Download PDF</a>
+
+  <script>
+    async function generateResume() {
+      const name = document.getElementById("name").value;
+      const contact = document.getElementById("contact").value;
+      const skills = document.getElementById("skills").value;
+      const experience = document.getElementById("experience").value;
+      const education = document.getElementById("education").value;
+
+      const res = await fetch("http://localhost:5000/generate-resume", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, contact, skills, experience, education })
+      });
+
+      const data = await res.json();
+      document.getElementById("resume").innerText = data.resumeText;
+      document.getElementById("downloadLink").href = data.pdfPath;
+    }
+  </script>
+</body>
+</html>
+
+
+
