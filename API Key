@@ -1,0 +1,15 @@
+steps
+Install Ollama:
+winget install Ollama.Ollama
+start the service:
+ollama serve
+pull a small model:
+ollama pull llama3.1:8b
+ollama --version
+ollama run llama3.1:8b
+Link your Node.js or Python app to Ollama
+http://localhost:11434/api/generate
+No API key required, since the model runs locally.
+node server.js
+
+
